@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>استوديو الهولوغرام 3D | Mainnet</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <style>
+    :root {
+      --bg: #07090f;
+      --card: #111625;
+      --border: #1f2942;
+      --primary: #00e5ff;
+      --primary-glow: rgba(0, 229, 255, 0.25);
+      --accent: #a855f7;
+      --pi-gold: #f59e0b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Tahoma, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      font-size: 1.25rem;
+      background: linear-gradient(90deg, var(--primary), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pi-badge {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: var(--pi-gold);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: 0.2s;
+    }
+
+    .pi-badge.connected {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #34d399;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .section-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .canvas-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #000000;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid #222;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .guide-box {
+      width: 18%;
+      height: 18%;
+      border: 1px dashed rgba(0, 229, 255, 0.55);
+      border-radius: 4px;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00c6ff, #0072ff);
+      color: #fff;
+      box-shadow: 0 4px 15px var(--primary-glow);
+    }
+
+    .btn-holo {
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .templates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .tpl-card {
+      background: #0b101d;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 6px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: 0.2s;
+    }
+
+    .tpl-card.active {
+      border-color: var(--primary);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    .tpl-card.locked {
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .tpl-icon {
+      font-size: 1.4rem;
+      margin-bottom: 4px;
+    }
+
+    .tpl-name {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .tpl-tag {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 0.65rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+    }
+
+    .tpl-card.locked .tpl-tag {
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--pi-gold);
+    }
+
+    .anim-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .anim-btn {
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .anim-btn.active {
+      border-color: var(--accent);
+      color: #e9d5ff;
+      background: rgba(168, 85, 247, 0.15);
+    }
+
+    .presets {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .preset-btn {
+      flex: 1;
+      background: #0f172a;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .preset-btn.active {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: rgba(0, 229, 255, 0.08);
+    }
+
+    .control-group {
+      margin-bottom: 12px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-top: 1px solid var(--border);
+      margin-top: 8px;
+      font-size: 0.84rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #334155;
+      border-radius: 24px;
+      transition: 0.3s;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      transition: 0.3s;
+    }
+
+    input:checked + .slider {
+      background-color: var(--primary);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 1px solid var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.82rem;
+      z-index: 10000;
+      display: none;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+      max-width: 90%;
+      text-align: center;
+    }
+
+    #fullscreenStage {
+      position: fixed;
+      inset: 0;
+      background: #000000;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    #fullscreenStage.active {
+      display: flex;
+    }
+
+    #fsCanvas {
+      width: min(100vw, 100vh);
+      height: min(100vw, 100vh);
+    }
+
+    .fs-hint {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.12);
+      color: #cbd5e1;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .pyramid-info {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .pyramid-info strong {
+      color: var(--primary);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toast" id="toastBox"></div>
+
+  <header>
+    <div class="brand">
+      <h1>✨ استوديو الهولوغرام 3D</h1>
+      <p>Pi Mainnet • باقة القوالب 0.0001 Pi</p>
+    </div>
+    <button class="pi-badge" id="piLoginBtn">π ربط محفظة Pi</button>
+  </header>
+
+  <main class="app-container">
+    <div class="canvas-wrapper">
+      <canvas id="holoCanvas" width="1080" height="1080"></canvas>
+      <div class="guide-overlay" id="guideOverlay">
+        <div class="guide-box" title="ضع قاعدة الهرم الصغيرة هنا"></div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <label class="btn btn-primary" for="imageInput">
+        📷 ارفع صورتك
+      </label>
+      <input type="file" id="imageInput" accept="image/*" hidden />
+
+      <button class="btn btn-holo" id="startHoloBtn">
+        🔮 عرض الهولوغرام
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>🎨 قوالب وإطارات الهولوغرام</span>
+        <span id="proStatusText" style="font-size:0.75rem; color:var(--pi-gold);">0.0001 Pi لفتح الكل</span>
+      </div>
+      <div class="templates-grid" id="templatesGrid">
+        <div class="tpl-card active" data-tpl="none" data-pro="false">
+          <div class="tpl-icon">🖼️</div>
+          <div class="tpl-name">بدون إطار</div>
+          <span class="tpl-tag">مجاني</span>
+        </div>
+        <div class="tpl-card" data-tpl="neonRing" data-pro="false">
+          <div class="tpl-icon">💠</div>
+          <div class="tpl-name">حلقة نيون</div>
+          <span class="tpl-tag">مجاني</span>
+        </div>
+        <div class="tpl-card locked" data-tpl="cyberHud" data-pro="true">
+          <div class="tpl-icon">🛸</div>
+          <div class="tpl-name">رادار خيال علمي</div>
+          <span class="tpl-tag">🔒 0.0001 Pi</span>
+        </div>
+        <div class="tpl-card locked" data-tpl="goldCrown" data-pro="true">
+          <div class="tpl-icon">👑</div>
+          <div class="tpl-name">هالة ملكية</div>
+          <span class="tpl-tag">🔒 0.0001 Pi</span>
+        </div>
+        <div class="tpl-card locked" data-tpl="matrixPulse" data-pro="true">
+          <div class="tpl-icon">⚡</div>
+          <div class="tpl-name">موجة طاقة</div>
+          <span class="tpl-tag">🔒 0.0001 Pi</span>
+        </div>
+        <div class="tpl-card locked" data-tpl="piEmblem" data-pro="true">
+          <div class="tpl-icon">π</div>
+          <div class="tpl-name">شعار Pi 3D</div>
+          <span class="tpl-tag">🔒 0.0001 Pi</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">
+        <span>🌀 التحريك ثلاثي الأبعاد والنبض الضوئي</span>
+      </div>
+
+      <div class="anim-grid">
+        <button class="anim-btn active" data-anim="float3d">🌊 طفو 3D</button>
+        <button class="anim-btn" data-anim="spinY">🔄 دوران 3D</button>
+        <button class="anim-btn" data-anim="pulse">💓 نبض ضوئي</button>
+        <button class="anim-btn" data-anim="static">⏸️ ثابت</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>سرعة الحركة والنبض</span>
+          <span id="speedVal">50%</span>
+        </div>
+        <input type="range" id="speedRange" min="10" max="100" value="50" />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="presets">
+        <button class="preset-btn active" data-scale="24" data-offset="28">📱 جوال صغير</button>
+        <button class="preset-btn" data-scale="28" data-offset="30">📲 جوال كبير</button>
+        <button class="preset-btn" data-scale="32" data-offset="32">📟 تابلت</button>
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>حجم الصورة في كل جهة</span>
+          <span id="scaleVal">24%</span>
+        </div>
+        <input type="range" id="scaleRange" min="12" max="42" value="24" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>المسافة عن المركز (لضبط الهرم)</span>
+          <span id="offsetVal">28%</span>
+        </div>
+        <input type="range" id="offsetRange" min="15" max="40" value="28" />
+      </div>
+
+      <div class="control-group">
+        <div class="control-header">
+          <span>سطوع وتوهج الهولوغرام</span>
+          <span id="brightVal">120%</span>
+        </div>
+        <input type="range" id="brightRange" min="80" max="180" value="120" />
+      </div>
+
+      <div class="toggle-row">
+        <span>إزالة الخلفية تلقائياً (عزل ذكي)</span>
+        <label class="switch">
+          <input type="checkbox" id="bgRemoveToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="control-group" id="toleranceBox" style="margin-top: 10px;">
+        <div class="control-header">
+          <span>قوة عزل الخلفية</span>
+          <span id="tolVal">38</span>
+        </div>
+        <input type="range" id="tolRange" min="10" max="110" value="38" />
+      </div>
+
+      <div class="toggle-row">
+        <span>إظهار مربع تحديد مكان الهرم</span>
+        <label class="switch">
+          <input type="checkbox" id="guideToggle" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" id="downloadBtn">
+      💾 حفظ لقطة الهولوغرام (PNG)
+    </button>
+
+    <div class="card pyramid-info">
+      <strong>📐 أبعاد قص الهرم الشفاف للجوال:</strong><br />
+      قص <strong>4 قطع</strong> من البلاستيك الشفاف على شكل شبه منحرف:
+      قاعدة صغيرة <strong>1 سم</strong> (تلامس الشاشة)، قاعدة كبيرة <strong>6 سم</strong> (للأعلى)، وارتفاع جانبي <strong>3.5 سم</strong>.
+    </div>
+  </main>
+
+  <div id="fullscreenStage">
+    <canvas id="fsCanvas" width="1080" height="1080"></canvas>
+    <div class="fs-hint" id="fsHint">ارفع سطوع الشاشة لأعلى درجة • المس الشاشة مرتين للخروج</div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. إعداد Pi Network على Mainnet بسعر 0.0001 Pi
+    // ==========================================
+    const PI_SANDBOX_MODE = false; // Mainnet
+    const PRO_PRICE_PI = 0.0001;
+
+    let piUser = null;
+    let isProUnlocked = localStorage.getItem("holo_pro_mainnet_unlocked") === "true";
+
+    const piLoginBtn = document.getElementById("piLoginBtn");
+    const proStatusText = document.getElementById("proStatusText");
+    const toastBox = document.getElementById("toastBox");
+
+    function showToast(msg) {
+      toastBox.textContent = msg;
+      toastBox.style.display = "block";
+      clearTimeout(toastBox._timer);
+      toastBox._timer = setTimeout(() => {
+        toastBox.style.display = "none";
+      }, 4200);
+    }
+
+    function updateProUI() {
+      if (isProUnlocked) {
+        proStatusText.textContent = "✨ عضوية PRO مفعّلة";
+        proStatusText.style.color = "#34d399";
+        document.querySelectorAll(".tpl-card.locked").forEach(card => {
+          card.classList.remove("locked");
+          const tag = card.querySelector(".tpl-tag");
+          if (tag) tag.textContent = "مفتوح ✓";
+        });
+      }
+    }
+
+    window.addEventListener("load", () => {
+      updateProUI();
+      if (window.Pi) {
+        try {
+          window.Pi.init({ version: "2.0", sandbox: PI_SANDBOX_MODE });
+        } catch (e) {
+          console.warn("Pi SDK init error:", e);
+        }
+      }
+    });
+
+    async function postJson(url, payload) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    async function onIncompletePaymentFound(payment) {
+      try {
+        if (payment?.identifier && payment?.transaction?.txid) {
+          await postJson("/api/pi/complete", {
+            paymentId: payment.identifier,
+            txid: payment.transaction.txid
+          });
+          isProUnlocked = true;
+          localStorage.setItem("holo_pro_mainnet_unlocked", "true");
+          updateProUI();
+          showToast("تم إكمال معاملة سابقة وفتح القوالب الاحترافية.");
+        }
+      } catch (e) {
+        console.warn("Incomplete payment resolution failed:", e);
+      }
+    }
+
+    async function authenticateWithPi() {
+      if (!window.Pi) {
+        showToast("افتح الرابط داخل Pi Browser للاتصال بمحفظة Mainnet.");
+        return false;
+      }
+      try {
+        const scopes = ["username", "payments"];
+        const authResult = await window.Pi.authenticate(scopes, onIncompletePaymentFound);
+        piUser = authResult.user;
+        piLoginBtn.textContent = `π @${piUser.username}`;
+        piLoginBtn.classList.add("connected");
+        showToast(`تم الاتصال بمحفظة Mainnet: @${piUser.username}`);
+        return true;
+      } catch (err) {
+        showToast("تعذر تسجيل الدخول عبر Pi. تأكد من فتحه في Pi Browser.");
+        return false;
+      }
+    }
+
+    piLoginBtn.addEventListener("click", authenticateWithPi);
+
+    async function unlockProWithPi(templateName) {
+      if (!piUser) {
+        const loggedIn = await authenticateWithPi();
+        if (!loggedIn) return;
+      }
+
+      if (!window.Pi) {
+        showToast("يجب استخدام Pi Browser لإتمام الدفع.");
+        return;
+      }
+
+      try {
+        showToast(`جاري فتح الدفع بقيمة ${PRO_PRICE_PI} Pi على Mainnet...`);
+        await window.Pi.createPayment(
+          {
+            amount: PRO_PRICE_PI,
+            memo: `فتح قوالب الهولوغرام 3D (${templateName})`,
+            metadata: { product: "holo_pro_pack", template: templateName, network: "mainnet" }
+          },
+          {
+            onReadyForServerApproval: async function (paymentId) {
+              await postJson("/api/pi/approve", { paymentId });
+            },
+            onReadyForServerCompletion: async function (paymentId, txid) {
+              await postJson("/api/pi/complete", { paymentId, txid });
+              isProUnlocked = true;
+              localStorage.setItem("holo_pro_mainnet_unlocked", "true");
+              updateProUI();
+              showToast("🎉 تم تأكيد الدفع على Mainnet وفُتحت القوالب!");
+            },
+            onCancel: function () {
+              showToast("تم إلغاء عملية الدفع.");
+            },
+            onError: function (error) {
+              console.error("Pi Mainnet Payment Error:", error);
+              showToast("تعذر إتمام الدفع. تأكد من ضبط PI_API_KEY في Cloudflare.");
+            }
+          }
+        );
+      } catch (err) {
+        showToast("تعذر بدء معاملة Pi.");
+      }
+    }
+
+    // ==========================================
+    // 2. الكانفاس، القوالب، والتحريك 3D
+    // ==========================================
+    const canvas = document.getElementById("holoCanvas");
+    const ctx = canvas.getContext("2d");
+    const fsCanvas = document.getElementById("fsCanvas");
+    const fsCtx = fsCanvas.getContext("2d");
+
+    const imageInput = document.getElementById("imageInput");
+    const scaleRange = document.getElementById("scaleRange");
+    const offsetRange = document.getElementById("offsetRange");
+    const brightRange = document.getElementById("brightRange");
+    const speedRange = document.getElementById("speedRange");
+    const bgRemoveToggle = document.getElementById("bgRemoveToggle");
+    const tolRange = document.getElementById("tolRange");
+    const toleranceBox = document.getElementById("toleranceBox");
+    const guideToggle = document.getElementById("guideToggle");
+    const guideOverlay = document.getElementById("guideOverlay");
+
+    const scaleVal = document.getElementById("scaleVal");
+    const offsetVal = document.getElementById("offsetVal");
+    const brightVal = document.getElementById("brightVal");
+    const speedVal = document.getElementById("speedVal");
+    const tolVal = document.getElementById("tolVal");
+
+    const startHoloBtn = document.getElementById("startHoloBtn");
+    const fullscreenStage = document.getElementById("fullscreenStage");
+    const fsHint = document.getElementById("fsHint");
+    const downloadBtn = document.getElementById("downloadBtn");
+
+    let rawImage = null;
+    let processedCanvas = document.createElement("canvas");
+    let currentTemplate = "none";
+    let currentAnim = "float3d";
+    let wakeLock = null;
+    let startTime = performance.now();
+
+    function createDemoGraphic() {
+      const demo = document.createElement("canvas");
+      demo.width = 420;
+      demo.height = 420;
+      const dCtx = demo.getContext("2d");
+
+      const grad = dCtx.createLinearGradient(0, 0, 420, 420);
+      grad.addColorStop(0, "#00f2fe");
+      grad.addColorStop(1, "#a855f7");
+
+      dCtx.strokeStyle = grad;
+      dCtx.lineWidth = 14;
+      dCtx.beginPath();
+      dCtx.moveTo(210, 40);
+      dCtx.lineTo(360, 145);
+      dCtx.lineTo(310, 340);
+      dCtx.lineTo(110, 340);
+      dCtx.lineTo(60, 145);
+      dCtx.closePath();
+      dCtx.stroke();
+
+      dCtx.fillStyle = "#ffffff";
+      dCtx.font = "bold 48px sans-serif";
+      dCtx.textAlign = "center";
+      dCtx.fillText("HOLO 3D", 210, 205);
+      dCtx.font = "25px sans-serif";
+      dCtx.fillStyle = "#00f2fe";
+      dCtx.fillText("ارفع صورتك", 210, 250);
+
+      processedCanvas = demo;
+    }
+
+    function processUploadedImage() {
+      if (!rawImage) return;
+
+      const maxDim = 600;
+      let w = rawImage.width;
+      let h = rawImage.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+
+      processedCanvas.width = w;
+      processedCanvas.height = h;
+      const pCtx = processedCanvas.getContext("2d");
+      pCtx.clearRect(0, 0, w, h);
+      pCtx.drawImage(rawImage, 0, 0, w, h);
+
+      if (!bgRemoveToggle.checked) return;
+
+      const imgData = pCtx.getImageData(0, 0, w, h);
+      const data = imgData.data;
+      const tol = parseInt(tolRange.value, 10);
+
+      const corners = [
+        0,
+        (w - 1) * 4,
+        (h - 1) * w * 4,
+        ((h - 1) * w + (w - 1)) * 4
+      ];
+      let bgR = 0, bgG = 0, bgB = 0;
+      corners.forEach(idx => {
+        bgR += data[idx];
+        bgG += data[idx + 1];
+        bgB += data[idx + 2];
+      });
+      bgR /= 4;
+      bgG /= 4;
+      bgB /= 4;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const dist = Math.sqrt((r - bgR) ** 2 + (g - bgG) ** 2 + (b - bgB) ** 2);
+
+        if (dist < tol) {
+          data[i + 3] = 0;
+        } else if (dist < tol + 25) {
+          const alpha = ((dist - tol) / 25) * 255;
+          data[i + 3] = Math.min(data[i + 3], alpha);
+        }
+      }
+      pCtx.putImageData(imgData, 0, 0);
+    }
+
+    function drawTemplateFrame(targetCtx, w, h, t) {
+      const r = Math.max(w, h) * 0.56;
+
+      targetCtx.save();
+      if (currentTemplate === "neonRing") {
+        targetCtx.strokeStyle = "#00e5ff";
+        targetCtx.lineWidth = 6;
+        targetCtx.shadowColor = "#00e5ff";
+        targetCtx.shadowBlur = 18;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+        targetCtx.stroke();
+      } else if (currentTemplate === "cyberHud") {
+        targetCtx.strokeStyle = "#38bdf8";
+        targetCtx.lineWidth = 5;
+        targetCtx.setLineDash([22, 12]);
+        targetCtx.rotate(t * 0.8);
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r * 1.05, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        targetCtx.rotate(-t * 1.6);
+        targetCtx.strokeStyle = "#a855f7";
+        targetCtx.setLineDash([10, 18]);
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+        targetCtx.stroke();
+      } else if (currentTemplate === "goldCrown") {
+        const grad = targetCtx.createLinearGradient(-r, -r, r, r);
+        grad.addColorStop(0, "#fde047");
+        grad.addColorStop(0.5, "#f59e0b");
+        grad.addColorStop(1, "#fef08a");
+        targetCtx.strokeStyle = grad;
+        targetCtx.lineWidth = 8;
+        targetCtx.shadowColor = "#f59e0b";
+        targetCtx.shadowBlur = 22;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+        targetCtx.stroke();
+      } else if (currentTemplate === "matrixPulse") {
+        const wave = (Math.sin(t * 3) + 1) * 0.5;
+        targetCtx.strokeStyle = `rgba(52, 211, 153, ${0.4 + wave * 0.6})`;
+        targetCtx.lineWidth = 5 + wave * 5;
+        targetCtx.beginPath();
+        targetCtx.strokeRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8);
+      } else if (currentTemplate === "piEmblem") {
+        targetCtx.strokeStyle = "#f59e0b";
+        targetCtx.lineWidth = 5;
+        targetCtx.beginPath();
+        targetCtx.arc(0, 0, r * 1.02, 0, Math.PI * 2);
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = "#fbbf24";
+        targetCtx.font = "bold 36px serif";
+        targetCtx.textAlign = "center";
+        targetCtx.fillText("π", 0, -r * 1.08);
+      }
+      targetCtx.restore();
+    }
+
+    function animateHologram(now) {
+      const speed = parseInt(speedRange.value, 10) / 50;
+      const t = ((now - startTime) / 1000) * speed;
+
+      const size = canvas.width;
+      const center = size / 2;
+      const scale = parseInt(scaleRange.value, 10) / 100;
+      const offset = parseInt(offsetRange.value, 10) / 100;
+      const baseBright = parseInt(brightRange.value, 10);
+
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, size, size);
+
+      const aspect = processedCanvas.width / processedCanvas.height;
+      let drawW = size * scale;
+      let drawH = drawW / aspect;
+      if (drawH > size * scale) {
+        drawH = size * scale;
+        drawW = drawH * aspect;
+      }
+
+      let scaleX = 1;
+      let scaleY = 1;
+      let floatY = 0;
+      let pulseBright = baseBright;
+
+      if (currentAnim === "float3d") {
+        floatY = Math.sin(t * 2.2) * (size * 0.018);
+        const breath = 1 + Math.sin(t * 2.2) * 0.04;
+        scaleX = breath;
+        scaleY = breath;
+      } else if (currentAnim === "spinY") {
+        const cosVal = Math.cos(t * 2.0);
+        scaleX = Math.abs(cosVal) < 0.08 ? (cosVal >= 0 ? 0.08 : -0.08) : cosVal;
+      } else if (currentAnim === "pulse") {
+        const p = (Math.sin(t * 3.5) + 1) * 0.5;
+        pulseBright = baseBright + p * 45;
+        scaleX = 0.96 + p * 0.08;
+        scaleY = 0.96 + p * 0.08;
+      }
+
+      const dist = size * offset;
+      const angles = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2];
+
+      ctx.save();
+      ctx.filter = `brightness(${pulseBright}%) contrast(115%)`;
+
+      angles.forEach(angle => {
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(angle);
+        ctx.translate(0, -dist + floatY);
+
+        drawTemplateFrame(ctx, drawW, drawH, t);
+
+        ctx.scale(scaleX, scaleY);
+        ctx.drawImage(
+          processedCanvas,
+          -drawW / 2,
+          -drawH / 2,
+          drawW,
+          drawH
+        );
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      if (fullscreenStage.classList.contains("active")) {
+        fsCtx.fillStyle = "#000000";
+        fsCtx.fillRect(0, 0, size, size);
+        fsCtx.drawImage(canvas, 0, 0);
+      }
+
+      requestAnimationFrame(animateHologram);
+    }
+
+    imageInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          rawImage = img;
+          processUploadedImage();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.querySelectorAll(".tpl-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const isProTpl = card.dataset.pro === "true";
+        const tplName = card.dataset.tpl;
+
+        if (isProTpl && !isProUnlocked) {
+          unlockProWithPi(tplName);
+          return;
+        }
+
+        document.querySelectorAll(".tpl-card").forEach(c => c.classList.remove("active"));
+        card.classList.add("active");
+        currentTemplate = tplName;
+      });
+    });
+
+    document.querySelectorAll(".anim-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".anim-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentAnim = btn.dataset.anim;
+      });
+    });
+
+    scaleRange.addEventListener("input", () => scaleVal.textContent = scaleRange.value + "%");
+    offsetRange.addEventListener("input", () => offsetVal.textContent = offsetRange.value + "%");
+    brightRange.addEventListener("input", () => brightVal.textContent = brightRange.value + "%");
+    speedRange.addEventListener("input", () => speedVal.textContent = speedRange.value + "%");
+
+    bgRemoveToggle.addEventListener("change", () => {
+      toleranceBox.style.display = bgRemoveToggle.checked ? "block" : "none";
+      processUploadedImage();
+    });
+
+    tolRange.addEventListener("input", () => {
+      tolVal.textContent = tolRange.value;
+      processUploadedImage();
+    });
+
+    guideToggle.addEventListener("change", () => {
+      guideOverlay.style.display = guideToggle.checked ? "flex" : "none";
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".preset-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        scaleRange.value = btn.dataset.scale;
+        offsetRange.value = btn.dataset.offset;
+        scaleVal.textContent = btn.dataset.scale + "%";
+        offsetVal.textContent = btn.dataset.offset + "%";
+      });
+    });
+
+    startHoloBtn.addEventListener("click", async () => {
+      fullscreenStage.classList.add("active");
+      fsHint.style.opacity = "1";
+      setTimeout(() => { fsHint.style.opacity = "0"; }, 4000);
+
+      try {
+        if (fullscreenStage.requestFullscreen) {
+          await fullscreenStage.requestFullscreen();
+        }
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (err) {}
+    });
+
+    let lastTap = 0;
+    fullscreenStage.addEventListener("click", async () => {
+      const now = Date.now();
+      if (now - lastTap < 350) {
+        fullscreenStage.classList.remove("active");
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => {});
+        }
+        if (wakeLock) {
+          wakeLock.release().catch(() => {});
+          wakeLock = null;
+        }
+      }
+      lastTap = now;
+    });
+
+    downloadBtn.addEventListener("click", () => {
+      const link = document.createElement("a");
+      link.download = "hologram-3d-mainnet.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    createDemoGraphic();
+    requestAnimationFrame(animateHologram);
+  </script>
+</body>
+</html>
