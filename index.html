@@ -597,7 +597,7 @@
       clearTimeout(toastBox._timer);
       toastBox._timer = setTimeout(() => {
         toastBox.style.display = "none";
-      }, 4500);
+      }, 5000);
     }
 
     function updateProUI() {
@@ -643,10 +643,20 @@
       } catch (_) {
         parsed = { raw: rawText };
       }
+
       if (!res.ok) {
-        const errMsg = parsed?.error || parsed?.message || rawText || `HTTP ${res.status}`;
-        throw new Error(errMsg);
+        const detail =
+          parsed?.error ||
+          parsed?.message ||
+          (typeof parsed?.raw === "string" && parsed.raw.trim() ? parsed.raw.trim() : "") ||
+          "Request failed";
+        const err = new Error(`${url} [${res.status}]: ${detail}`);
+        err.status = res.status;
+        err.body = parsed;
+        console.error("API error response:", { url, status: res.status, parsed, rawText });
+        throw err;
       }
+
       return parsed;
     }
 
@@ -664,6 +674,7 @@
         }
       } catch (e) {
         console.warn("Incomplete payment resolution failed:", e);
+        showToast(`تعذر إكمال معاملة سابقة: ${e?.message || ""}`);
       }
     }
 
@@ -683,7 +694,7 @@
         return true;
       } catch (err) {
         console.error("Pi auth error:", err);
-        showToast("تعذر تسجيل الدخول عبر Pi. تأكد من فتحه في Pi Browser على Mainnet.");
+        showToast(`تعذر تسجيل الدخول عبر Pi: ${err?.message || "تأكد من Pi Browser و Mainnet"}`);
         return false;
       }
     }
@@ -711,27 +722,40 @@
           },
           {
             onReadyForServerApproval: async function (paymentId) {
-              await postJson("/api/pi/approve", { paymentId });
+              try {
+                await postJson("/api/pi/approve", { paymentId });
+              } catch (approveErr) {
+                console.error("Server approval failed:", approveErr);
+                showToast(`فشل الموافقة من الخادم: ${approveErr?.message || approveErr}`);
+                throw approveErr;
+              }
             },
             onReadyForServerCompletion: async function (paymentId, txid) {
-              await postJson("/api/pi/complete", { paymentId, txid });
-              isProUnlocked = true;
-              localStorage.setItem("holo_pro_mainnet_unlocked", "true");
-              updateProUI();
-              showToast("🎉 تم تأكيد الدفع على Mainnet وفُتحت القوالب!");
+              try {
+                await postJson("/api/pi/complete", { paymentId, txid });
+                isProUnlocked = true;
+                localStorage.setItem("holo_pro_mainnet_unlocked", "true");
+                updateProUI();
+                showToast("🎉 تم تأكيد الدفع على Mainnet وفُتحت القوالب!");
+              } catch (completeErr) {
+                console.error("Server completion failed:", completeErr);
+                showToast(`فشل إتمام الدفع من الخادم: ${completeErr?.message || completeErr}`);
+                throw completeErr;
+              }
             },
             onCancel: function () {
               showToast("تم إلغاء عملية الدفع.");
             },
             onError: function (error) {
               console.error("Pi Mainnet Payment Error:", error);
-              showToast(`تعذر إتمام الدفع: ${error?.message || "تحقق من إعدادات Mainnet و PI_API_KEY"}`);
+              const msg = error?.message || (typeof error === "string" ? error : "تحقق من إعدادات Mainnet و PI_API_KEY");
+              showToast(`تعذر إتمام الدفع: ${msg}`);
             }
           }
         );
       } catch (err) {
         console.error("Pi createPayment catch:", err);
-        showToast(`تعذر بدء معاملة Pi: ${err?.message || ""}`);
+        showToast(`تعذر بدء معاملة Pi: ${err?.message || "تحقق من السجل"}`);
       }
     }
 
