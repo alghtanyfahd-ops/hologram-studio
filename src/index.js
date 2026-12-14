@@ -1,33 +1,33 @@
 export default {
 async fetch(request, env) {
 const url = new URL(request.url);
-​if (request.method === "POST" && url.pathname === "/api/pi/approve") {
+if (request.method === "POST" && url.pathname === "/api/pi/approve") {
 try {
 const body = await request.json();
 const paymentId = body.paymentId || body.payment_id || body.id;
-​if (!paymentId) {
+if (!paymentId) {
 return new Response(JSON.stringify({ error: "paymentId is required" }), {
 status: 400,
 headers: { "Content-Type": "application/json" }
 });
 }
-​const apiKey = (env.PI_API_KEY || "").trim();
+const apiKey = (env.PI_API_KEY || "").trim();
 if (!apiKey) {
 return new Response(JSON.stringify({ error: "Missing PI_API_KEY" }), {
 status: 500,
 headers: { "Content-Type": "application/json" }
 });
 }
-​const piRes = await fetch("https://api.minepi.com/v2/payments/" + paymentId + "/approve", {
+const piRes = await fetch("https://api.minepi.com/v2/payments/" + paymentId + "/approve", {
 method: "POST",
 headers: {
 "Authorization": "Key " + apiKey,
 "Content-Type": "application/json"
 }
 });
-​const rawText = await piRes.text();
+const rawText = await piRes.text();
 console.log("PI APPROVE STATUS:", piRes.status, "BODY:", rawText);
-​return new Response(rawText, {
+return new Response(rawText, {
 status: piRes.status,
 headers: { "Content-Type": "application/json" }
 });
@@ -39,25 +39,25 @@ headers: { "Content-Type": "application/json" }
 });
 }
 }
-​if (request.method === "POST" && url.pathname === "/api/pi/complete") {
+if (request.method === "POST" && url.pathname === "/api/pi/complete") {
 try {
 const body = await request.json();
 const paymentId = body.paymentId || body.payment_id || body.id;
 const txid = body.txid || body.txId || body.transaction_id;
-​if (!paymentId || !txid) {
+if (!paymentId || !txid) {
 return new Response(JSON.stringify({ error: "paymentId and txid are required" }), {
 status: 400,
 headers: { "Content-Type": "application/json" }
 });
 }
-​const apiKey = (env.PI_API_KEY || "").trim();
+const apiKey = (env.PI_API_KEY || "").trim();
 if (!apiKey) {
 return new Response(JSON.stringify({ error: "Missing PI_API_KEY" }), {
 status: 500,
 headers: { "Content-Type": "application/json" }
 });
 }
-​const piRes = await fetch("https://api.minepi.com/v2/payments/" + paymentId + "/complete", {
+const piRes = await fetch("https://api.minepi.com/v2/payments/" + paymentId + "/complete", {
 method: "POST",
 headers: {
 "Authorization": "Key " + apiKey,
@@ -65,9 +65,9 @@ headers: {
 },
 body: JSON.stringify({ txid })
 });
-​const rawText = await piRes.text();
+const rawText = await piRes.text();
 console.log("PI COMPLETE STATUS:", piRes.status, "BODY:", rawText);
-​return new Response(rawText, {
+return new Response(rawText, {
 status: piRes.status,
 headers: { "Content-Type": "application/json" }
 });
@@ -79,6 +79,6 @@ headers: { "Content-Type": "application/json" }
 });
 }
 }
-​return env.ASSETS.fetch(request);
+return env.ASSETS.fetch(request);
 }
 };
