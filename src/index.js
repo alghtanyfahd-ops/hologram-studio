@@ -50,7 +50,7 @@ status: 400,
 headers: { "Content-Type": "application/json" }
 });
 }
-const apiKey = (env.PI_API_KEY || "").trim();
+const apiKey = (env.PI_API_KEY || env.PI_NETWORK_API_KEY || "").trim();
 if (!apiKey) {
 return new Response(JSON.stringify({ error: "Missing PI_API_KEY" }), {
 status: 500,
