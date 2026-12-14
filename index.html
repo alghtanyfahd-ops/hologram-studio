@@ -584,6 +584,7 @@
     const PRO_PRICE_PI = 0.0001;
 
     let piUser = null;
+    let piReady = false;
     let isProUnlocked = localStorage.getItem("holo_pro_mainnet_unlocked") === "true";
 
     const piLoginBtn = document.getElementById("piLoginBtn");
@@ -596,7 +597,7 @@
       clearTimeout(toastBox._timer);
       toastBox._timer = setTimeout(() => {
         toastBox.style.display = "none";
-      }, 4200);
+      }, 4500);
     }
 
     function updateProUI() {
@@ -611,15 +612,22 @@
       }
     }
 
-    window.addEventListener("load", () => {
-      updateProUI();
-      if (window.Pi) {
+    function ensurePiSdkInitialized() {
+      if (!window.Pi) return false;
+      if (!piReady) {
         try {
           window.Pi.init({ version: "2.0", sandbox: PI_SANDBOX_MODE });
+          piReady = true;
         } catch (e) {
           console.warn("Pi SDK init error:", e);
         }
       }
+      return piReady;
+    }
+
+    window.addEventListener("load", () => {
+      updateProUI();
+      ensurePiSdkInitialized();
     });
 
     async function postJson(url, payload) {
@@ -628,11 +636,18 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || `HTTP ${res.status}`);
+      const rawText = await res.text();
+      let parsed = null;
+      try {
+        parsed = rawText ? JSON.parse(rawText) : {};
+      } catch (_) {
+        parsed = { raw: rawText };
       }
-      return res.json();
+      if (!res.ok) {
+        const errMsg = parsed?.error || parsed?.message || rawText || `HTTP ${res.status}`;
+        throw new Error(errMsg);
+      }
+      return parsed;
     }
 
     async function onIncompletePaymentFound(payment) {
@@ -653,11 +668,12 @@
     }
 
     async function authenticateWithPi() {
-      if (!window.Pi) {
-        showToast("افتح الرابط داخل Pi Browser للاتصال بمحفظة Mainnet.");
+      if (!ensurePiSdkInitialized()) {
+        showToast("لم يتم العثور على Pi SDK. افتح الرابط داخل Pi Browser.");
         return false;
       }
       try {
+        showToast("جاري الاتصال بمحفظة Pi على Mainnet...");
         const scopes = ["username", "payments"];
         const authResult = await window.Pi.authenticate(scopes, onIncompletePaymentFound);
         piUser = authResult.user;
@@ -666,7 +682,8 @@
         showToast(`تم الاتصال بمحفظة Mainnet: @${piUser.username}`);
         return true;
       } catch (err) {
-        showToast("تعذر تسجيل الدخول عبر Pi. تأكد من فتحه في Pi Browser.");
+        console.error("Pi auth error:", err);
+        showToast("تعذر تسجيل الدخول عبر Pi. تأكد من فتحه في Pi Browser على Mainnet.");
         return false;
       }
     }
@@ -679,7 +696,7 @@
         if (!loggedIn) return;
       }
 
-      if (!window.Pi) {
+      if (!ensurePiSdkInitialized()) {
         showToast("يجب استخدام Pi Browser لإتمام الدفع.");
         return;
       }
@@ -708,12 +725,13 @@
             },
             onError: function (error) {
               console.error("Pi Mainnet Payment Error:", error);
-              showToast("تعذر إتمام الدفع. تأكد من ضبط PI_API_KEY في Cloudflare.");
+              showToast(`تعذر إتمام الدفع: ${error?.message || "تحقق من إعدادات Mainnet و PI_API_KEY"}`);
             }
           }
         );
       } catch (err) {
-        showToast("تعذر بدء معاملة Pi.");
+        console.error("Pi createPayment catch:", err);
+        showToast(`تعذر بدء معاملة Pi: ${err?.message || ""}`);
       }
     }
 
