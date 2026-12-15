@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>استوديو الهولوغرام 3D | Mainnet</title>
   <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   <style>
@@ -577,14 +577,12 @@
   </div>
 
   <script>
-    // ==========================================
-    // 1. إعداد Pi Network على Mainnet بسعر 0.0001 Pi
-    // ==========================================
-    const PI_SANDBOX_MODE = false; // Mainnet
+    const PI_SANDBOX_MODE = false;
     const PRO_PRICE_PI = 0.0001;
 
     let piUser = null;
     let piReady = false;
+    let isPaymentInProgress = false;
     let isProUnlocked = localStorage.getItem("holo_pro_mainnet_unlocked") === "true";
 
     const piLoginBtn = document.getElementById("piLoginBtn");
@@ -597,7 +595,7 @@
       clearTimeout(toastBox._timer);
       toastBox._timer = setTimeout(() => {
         toastBox.style.display = "none";
-      }, 5000);
+      }, 6000);
     }
 
     function updateProUI() {
@@ -663,6 +661,7 @@
     async function onIncompletePaymentFound(payment) {
       try {
         if (payment?.identifier && payment?.transaction?.txid) {
+          showToast("جاري إكمال معاملة سابقة معلّقة...");
           await postJson("/api/pi/complete", {
             paymentId: payment.identifier,
             txid: payment.transaction.txid
@@ -670,7 +669,7 @@
           isProUnlocked = true;
           localStorage.setItem("holo_pro_mainnet_unlocked", "true");
           updateProUI();
-          showToast("تم إكمال معاملة سابقة وفتح القوالب الاحترافية.");
+          showToast("تم إكمال المعاملة السابقة وفتح القوالب الاحترافية!");
         }
       } catch (e) {
         console.warn("Incomplete payment resolution failed:", e);
@@ -702,36 +701,48 @@
     piLoginBtn.addEventListener("click", authenticateWithPi);
 
     async function unlockProWithPi(templateName) {
+      if (isPaymentInProgress) {
+        showToast("يوجد طلب دفع قيد المعالجة حالياً...");
+        return;
+      }
+
+      if (!ensurePiSdkInitialized()) {
+        showToast("يجب فتح التطبيق داخل Pi Browser لإتمام الدفع.");
+        return;
+      }
+
       if (!piUser) {
         const loggedIn = await authenticateWithPi();
         if (!loggedIn) return;
       }
 
-      if (!ensurePiSdkInitialized()) {
-        showToast("يجب استخدام Pi Browser لإتمام الدفع.");
-        return;
-      }
-
+      isPaymentInProgress = true;
       try {
-        showToast(`جاري فتح الدفع بقيمة ${PRO_PRICE_PI} Pi على Mainnet...`);
+        showToast(`جاري فتح نافذة الدفع (${PRO_PRICE_PI} Pi) على Mainnet...`);
         await window.Pi.createPayment(
           {
             amount: PRO_PRICE_PI,
             memo: `فتح قوالب الهولوغرام 3D (${templateName})`,
-            metadata: { product: "holo_pro_pack", template: templateName, network: "mainnet" }
+            metadata: {
+              product: "holo_pro_pack",
+              template: templateName,
+              network: "mainnet"
+            }
           },
           {
             onReadyForServerApproval: async function (paymentId) {
               try {
+                showToast("جاري اعتماد الدفعة من الخادم...");
                 await postJson("/api/pi/approve", { paymentId });
               } catch (approveErr) {
                 console.error("Server approval failed:", approveErr);
-                showToast(`فشل الموافقة من الخادم: ${approveErr?.message || approveErr}`);
+                showToast(`فشل اعتماد الدفعة: ${approveErr?.message || approveErr}`);
                 throw approveErr;
               }
             },
             onReadyForServerCompletion: async function (paymentId, txid) {
               try {
+                showToast("جاري تأكيد وإتمام الدفعة على Mainnet...");
                 await postJson("/api/pi/complete", { paymentId, txid });
                 isProUnlocked = true;
                 localStorage.setItem("holo_pro_mainnet_unlocked", "true");
@@ -739,29 +750,31 @@
                 showToast("🎉 تم تأكيد الدفع على Mainnet وفُتحت القوالب!");
               } catch (completeErr) {
                 console.error("Server completion failed:", completeErr);
-                showToast(`فشل إتمام الدفع من الخادم: ${completeErr?.message || completeErr}`);
+                showToast(`فشل إتمام الدفعة: ${completeErr?.message || completeErr}`);
                 throw completeErr;
               }
             },
-            onCancel: function () {
+            onCancel: function (paymentId) {
+              console.log("Payment cancelled:", paymentId);
               showToast("تم إلغاء عملية الدفع.");
             },
-            onError: function (error) {
-              console.error("Pi Mainnet Payment Error:", error);
-              const msg = error?.message || (typeof error === "string" ? error : "تحقق من إعدادات Mainnet و PI_API_KEY");
+            onError: function (error, payment) {
+              console.error("Pi Mainnet Payment Error:", { error, payment });
+              const msg =
+                error?.message ||
+                (typeof error === "string" ? error : "تحقق من إعدادات Mainnet ومفتاح PI_NETWORK_API_KEY");
               showToast(`تعذر إتمام الدفع: ${msg}`);
             }
           }
         );
       } catch (err) {
-        console.error("Pi createPayment catch:", err);
+        console.error("Pi createPayment exception:", err);
         showToast(`تعذر بدء معاملة Pi: ${err?.message || "تحقق من السجل"}`);
+      } finally {
+        isPaymentInProgress = false;
       }
     }
 
-    // ==========================================
-    // 2. الكانفاس، القوالب، والتحريك 3D
-    // ==========================================
     const canvas = document.getElementById("holoCanvas");
     const ctx = canvas.getContext("2d");
     const fsCanvas = document.getElementById("fsCanvas");
