@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة الأدمن | استوديو الهولوغرام</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, Arial, sans-serif; }
+    body { background: #07090f; color: #f1f5f9; padding: 20px; }
+    .container { max-width: 980px; margin: 0 auto; }
+    h1 { color: #00e5ff; margin-bottom: 16px; font-size: 1.35rem; }
+    .login-box, .card {
+      background: #111625; border: 1px solid #1f2942; border-radius: 14px; padding: 18px; margin-bottom: 18px;
+    }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334155;
+      background: #0b101d; color: #fff; margin: 10px 0;
+    }
+    button {
+      background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; border: none;
+      padding: 10px 16px; border-radius: 10px; cursor: pointer; font-weight: bold;
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+    .stat { background: #111625; border: 1px solid #1f2942; border-radius: 12px; padding: 14px; text-align: center; }
+    .stat span { display: block; font-size: 1.5rem; font-weight: bold; color: #00e5ff; margin-top: 6px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .tab { background: #1e293b; color: #cbd5e1; }
+    .tab.active { background: #a855f7; color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px; border-bottom: 1px solid #1f2942; text-align: right; word-break: break-word; }
+    th { color: #00e5ff; }
+    .hidden { display: none; }
+    .err { color: #f87171; margin-top: 8px; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛡️ لوحة إدارة الأدمن — استوديو الهولوغرام</h1>
+
+    <div class="login-box" id="loginBox">
+      <label>أدخل رمز دخول الأدمن:</label>
+      <input type="password" id="adminPass" placeholder="مثال: Holo2026" />
+      <button onclick="loginAdmin()">دخول إلى اللوحة</button>
+      <div class="err" id="errBox"></div>
+    </div>
+
+    <div id="dashboardContent" class="hidden">
+      <div class="stats">
+        <div class="stat">تسجيلات الدخول <span id="loginCount">0</span></div>
+        <div class="stat">عمليات الشراء <span id="purchaseCount">0</span></div>
+        <div class="stat">الشكاوى <span id="complaintCount">0</span></div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="showTab('purchases', this)">💰 المشتريات</button>
+        <button class="tab" onclick="showTab('logins', this)">👤 تسجيلات الدخول</button>
+        <button class="tab" onclick="showTab('complaints', this)">📩 الشكاوى</button>
+        <button onclick="loadAllData()" style="margin-right:auto;">🔄 تحديث</button>
+      </div>
+
+      <div class="card" id="tab-purchases">
+        <table>
+          <thead><tr><th>المستخدم</th><th>المبلغ</th><th>القالب</th><th>TXID</th><th>الوقت</th></tr></thead>
+          <tbody id="purchasesBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card hidden" id="tab-logins">
+        <table>
+          <thead><tr><th>اسم المستخدم</th><th>UID</th><th>وقت الدخول</th></tr></thead>
+          <tbody id="loginsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card hidden" id="tab-complaints">
+        <table>
+          <thead><tr><th>المستخدم</th><th>الموضوع</th><th>الرسالة</th><th>الوقت</th></tr></thead>
+          <tbody id="complaintsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://hologram-admin-default-rtdb.firebaseio.com";
+    const ADMIN_CODE = "Holo2026"; // يمكنك تغيير الرمز هنا قبل الحفظ
+
+    function showTab(name, btn) {
+      ["purchases", "logins", "complaints"].forEach(t => {
+        document.getElementById("tab-" + t).classList.add("hidden");
+      });
+      document.getElementById("tab-" + name).classList.remove("hidden");
+      document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+    }
+
+    function fmtDate(iso) {
+      if (!iso) return "-";
+      return new Date(iso).toLocaleString("ar-SA");
+    }
+
+    function objToSortedArray(obj) {
+      if (!obj || typeof obj !== "object") return [];
+      return Object.values(obj).sort((a, b) => new Date(b.time || 0) - new Date(a.time || 0));
+    }
+
+    function loginAdmin() {
+      const pass = document.getElementById("adminPass").value.trim();
+      const errBox = document.getElementById("errBox");
+      if (pass !== ADMIN_CODE) {
+        errBox.textContent = "رمز الأدمن غير صحيح";
+        return;
+      }
+      errBox.textContent = "";
+      document.getElementById("loginBox").classList.add("hidden");
+      document.getElementById("dashboardContent").classList.remove("hidden");
+      loadAllData();
+    }
+
+    async function loadAllData() {
+      try {
+        const res = await fetch(`${DB_URL}/.json`);
+        const data = await res.json() || {};
+
+        const logins = objToSortedArray(data.logins);
+        const purchases = objToSortedArray(data.purchases);
+        const complaints = objToSortedArray(data.complaints);
+
+        document.getElementById("loginCount").textContent = logins.length;
+        document.getElementById("purchaseCount").textContent = purchases.length;
+        document.getElementById("complaintCount").textContent = complaints.length;
+
+        document.getElementById("purchasesBody").innerHTML = purchases.map(p => `
+          <tr>
+            <td>@${p.username || "-"}</td>
+            <td>${p.amount || "0.0001"} Pi</td>
+            <td>${p.template || "-"}</td>
+            <td>${p.txid || "-"}</td>
+            <td>${fmtDate(p.time)}</td>
+          </tr>
+        `).join("") || "<tr><td colspan='5'>لا توجد مشتريات بعد</td></tr>";
+
+        document.getElementById("loginsBody").innerHTML = logins.map(l => `
+          <tr>
+            <td>@${l.username || "-"}</td>
+            <td>${l.uid || "-"}</td>
+            <td>${fmtDate(l.time)}</td>
+          </tr>
+        `).join("") || "<tr><td colspan='3'>لا توجد تسجيلات دخول بعد</td></tr>";
+
+        document.getElementById("complaintsBody").innerHTML = complaints.map(c => `
+          <tr>
+            <td>@${c.username || "زائر"}</td>
+            <td>${c.subject || "-"}</td>
+            <td>${c.message || "-"}</td>
+            <td>${fmtDate(c.time)}</td>
+          </tr>
+        `).join("") || "<tr><td colspan='4'>لا توجد شكاوى بعد</td></tr>";
+      } catch (e) {
+        alert("تعذر جلب البيانات من Firebase");
+      }
+    }
+  </script>
+</body>
+</html>
