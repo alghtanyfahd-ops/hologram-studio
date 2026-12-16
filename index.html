@@ -411,6 +411,49 @@
     .pyramid-info strong {
       color: var(--primary);
     }
+
+    .pyramid-guide-img {
+      margin-top: 12px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+    }
+
+    .pyramid-guide-img img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .guide-caption {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-align: center;
+      margin-top: 6px;
+    }
+
+    #guideLightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 10001;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #guideLightbox.active {
+      display: flex;
+    }
+
+    #guideLightbox img {
+      max-width: 100%;
+      max-height: 90vh;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -568,8 +611,21 @@
       <strong>📐 أبعاد قص الهرم الشفاف للجوال:</strong><br />
       قص <strong>4 قطع</strong> من البلاستيك الشفاف على شكل شبه منحرف:
       قاعدة صغيرة <strong>1 سم</strong> (تلامس الشاشة)، قاعدة كبيرة <strong>6 سم</strong> (للأعلى)، وارتفاع جانبي <strong>3.5 سم</strong>.
+
+      <div class="pyramid-guide-img" id="openGuideLightbox" title="اضغط لتكبير صورة الشرح">
+        <img
+          src="/pyramid-guide.jpg"
+          alt="طريقة صنع واستخدام هرم الهولوغرام للجوال"
+          loading="lazy"
+        />
+      </div>
+      <div class="guide-caption">اضغط على الصورة لتكبير طريقة الصنع والاستخدام</div>
     </div>
   </main>
+
+  <div id="guideLightbox" title="اضغط للإغلاق">
+    <img src="/pyramid-guide.jpg" alt="طريقة صنع واستخدام هرم الهولوغرام للجوال" />
+  </div>
 
   <div id="fullscreenStage">
     <canvas id="fsCanvas" width="1080" height="1080"></canvas>
@@ -1103,32 +1159,39 @@
       });
     });
 
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
     startHoloBtn.addEventListener("click", async () => {
       fullscreenStage.classList.add("active");
       fsHint.style.opacity = "1";
       setTimeout(() => { fsHint.style.opacity = "0"; }, 4000);
-
-      try {
-        if (fullscreenStage.requestFullscreen) {
-          await fullscreenStage.requestFullscreen();
-        }
-        if ("wakeLock" in navigator) {
-          wakeLock = await navigator.wakeLock.request("screen");
-        }
-      } catch (err) {}
+      await requestWakeLock();
+      if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      }
     });
 
     let lastTap = 0;
-    fullscreenStage.addEventListener("click", async () => {
+    fullscreenStage.addEventListener("click", () => {
       const now = Date.now();
       if (now - lastTap < 350) {
         fullscreenStage.classList.remove("active");
-        if (document.fullscreenElement) {
-          await document.exitFullscreen().catch(() => {});
-        }
-        if (wakeLock) {
-          wakeLock.release().catch(() => {});
-          wakeLock = null;
+        releaseWakeLock();
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
         }
       }
       lastTap = now;
@@ -1136,10 +1199,21 @@
 
     downloadBtn.addEventListener("click", () => {
       const link = document.createElement("a");
-      link.download = "hologram-3d-mainnet.png";
+      link.download = "hologram-3d.png";
       link.href = canvas.toDataURL("image/png");
       link.click();
     });
+
+    const guideLightbox = document.getElementById("guideLightbox");
+    const openGuideLightbox = document.getElementById("openGuideLightbox");
+    if (openGuideLightbox && guideLightbox) {
+      openGuideLightbox.addEventListener("click", () => {
+        guideLightbox.classList.add("active");
+      });
+      guideLightbox.addEventListener("click", () => {
+        guideLightbox.classList.remove("active");
+      });
+    }
 
     createDemoGraphic();
     requestAnimationFrame(animateHologram);
