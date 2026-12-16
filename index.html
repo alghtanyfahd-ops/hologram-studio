@@ -350,6 +350,22 @@
       transform: translateX(20px);
     }
 
+    .complaint-input,
+    .complaint-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0b101d;
+      color: var(--text);
+      font-size: 0.85rem;
+      margin-bottom: 8px;
+    }
+
+    .complaint-textarea {
+      resize: vertical;
+    }
+
     .toast {
       position: fixed;
       top: 16px;
@@ -607,6 +623,15 @@
       💾 حفظ لقطة الهولوغرام (PNG)
     </button>
 
+    <div class="card">
+      <div class="section-title">
+        <span>📩 إرسال شكوى أو اقتراح للإدارة</span>
+      </div>
+      <input type="text" id="complaintSubject" class="complaint-input" placeholder="عنوان الشكوى (اختياري)" />
+      <textarea id="complaintMsg" rows="3" class="complaint-textarea" placeholder="اكتب رسالتك أو مشكلتك هنا..."></textarea>
+      <button class="btn btn-secondary" id="sendComplaintBtn" style="width:100%;">إرسال الشكوى</button>
+    </div>
+
     <div class="card pyramid-info">
       <strong>📐 أبعاد قص الهرم الشفاف للجوال:</strong><br />
       قص <strong>4 قطع</strong> من البلاستيك الشفاف على شكل شبه منحرف:
@@ -635,6 +660,7 @@
   <script>
     const PI_SANDBOX_MODE = false;
     const PRO_PRICE_PI = 0.0001;
+    const FIREBASE_DB_URL = "https://hologram-admin-default-rtdb.firebaseio.com";
 
     let piUser = null;
     let piReady = false;
@@ -652,6 +678,67 @@
       toastBox._timer = setTimeout(() => {
         toastBox.style.display = "none";
       }, 6000);
+    }
+
+    // 1. دالة الإرسال إلى قاعدة بيانات Firebase Realtime Database
+    async function recordToFirebase(path, payload) {
+      try {
+        await fetch(`${FIREBASE_DB_URL}/${path}.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...payload,
+            time: new Date().toISOString()
+          })
+        });
+      } catch (err) {
+        console.warn("Firebase log error:", err);
+      }
+    }
+
+    // 2. دالة تسجيل عملية الدخول تلقائياً
+    function logUserLogin(userObj) {
+      if (!userObj) return;
+      recordToFirebase("logins", {
+        username: userObj.username || "unknown",
+        uid: userObj.uid || ""
+      });
+    }
+
+    // 3. دالة تسجيل عملية الشراء تلقائياً
+    function logPurchaseTransaction(details) {
+      recordToFirebase("purchases", details);
+    }
+
+    // 4. دالة إرسال الشكوى إلى الإدارة
+    async function submitComplaint() {
+      const subjectEl = document.getElementById("complaintSubject");
+      const msgEl = document.getElementById("complaintMsg");
+      const subject = (subjectEl?.value || "").trim();
+      const message = (msgEl?.value || "").trim();
+
+      if (!message) {
+        showToast("يرجى كتابة نص الشكوى أولاً.");
+        return;
+      }
+
+      await recordToFirebase("complaints", {
+        username: piUser?.username || "زائر",
+        subject: subject || "شكوى عامة",
+        message
+      });
+
+      if (subjectEl) subjectEl.value = "";
+      if (msgEl) msgEl.value = "";
+      showToast("✅ تم إرسال شكواك للإدارة بنجاح.");
+    }
+
+    // 5. دالة تهيئة مستمع زر إرسال الشكوى
+    function initComplaintListener() {
+      const sendBtn = document.getElementById("sendComplaintBtn");
+      if (sendBtn) {
+        sendBtn.addEventListener("click", submitComplaint);
+      }
     }
 
     function updateProUI() {
@@ -682,6 +769,7 @@
     window.addEventListener("load", () => {
       updateProUI();
       ensurePiSdkInitialized();
+      initComplaintListener();
     });
 
     async function postJson(url, payload) {
@@ -745,6 +833,7 @@
         piUser = authResult.user;
         piLoginBtn.textContent = `π @${piUser.username}`;
         piLoginBtn.classList.add("connected");
+        logUserLogin(piUser);
         showToast(`تم الاتصال بمحفظة Mainnet: @${piUser.username}`);
         return true;
       } catch (err) {
@@ -800,6 +889,13 @@
               try {
                 showToast("جاري تأكيد وإتمام الدفعة على Mainnet...");
                 await postJson("/api/pi/complete", { paymentId, txid });
+                logPurchaseTransaction({
+                  username: piUser?.username || "unknown",
+                  amount: PRO_PRICE_PI,
+                  template: templateName,
+                  paymentId,
+                  txid
+                });
                 isProUnlocked = true;
                 localStorage.setItem("holo_pro_mainnet_unlocked", "true");
                 updateProUI();
